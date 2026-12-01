@@ -5,7 +5,7 @@ import pytest
 
 from sklearn.pipeline import Pipeline
 
-from train.train_egression import train_model
+from src.models.train import train_model
 
 
 @pytest.fixture(params=["logreg", "random_forest"])

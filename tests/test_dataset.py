@@ -2,8 +2,8 @@ import pytest
 import pandas as pd
 from pandas.errors import EmptyDataError
 
-from read_dataset import prepare_dataset
-from train.train_egression import NUMERICAL_FEATURES, CATEGORICAL_FEATURES
+from src.models.dataset import prepare_dataset
+from src.models.train import NUMERICAL_FEATURES, CATEGORICAL_FEATURES
 
 
 class TestPrepareDataset:

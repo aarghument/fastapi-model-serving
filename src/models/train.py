@@ -9,7 +9,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 
-from logger import logger
+from src.core.logger import logger
 
 NUMERICAL_FEATURES = [
     "monthly_fee",
@@ -41,26 +41,32 @@ def create_model(model_type: str, hyperparameters: dict) -> BaseEstimator:
 
 
 def prepare_features():
-    numerical_pipeline = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler())
-    ])
-    categorical_pipeline = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="constant", fill_value="missing")),
-        ("encoder", OneHotEncoder(handle_unknown="ignore")),
-    ])
+    numerical_pipeline = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+        ]
+    )
+    categorical_pipeline = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="constant", fill_value="missing")),
+            ("encoder", OneHotEncoder(handle_unknown="ignore")),
+        ]
+    )
 
-    return ColumnTransformer([
-        ("numerical", numerical_pipeline, NUMERICAL_FEATURES),
-        ("categorical", categorical_pipeline, CATEGORICAL_FEATURES),
-    ])
+    return ColumnTransformer(
+        [
+            ("numerical", numerical_pipeline, NUMERICAL_FEATURES),
+            ("categorical", categorical_pipeline, CATEGORICAL_FEATURES),
+        ]
+    )
 
 
 def train_model(
-        x_train: pd.DataFrame,
-        y_train: pd.Series,
-        model_type: str,
-        hyperparameters: dict,
+    x_train: pd.DataFrame,
+    y_train: pd.Series,
+    model_type: str,
+    hyperparameters: dict,
 ):
     model = create_model(model_type, hyperparameters)
 
@@ -73,10 +79,9 @@ def train_model(
         hyperparameters,
     )
 
-    pipeline = Pipeline(steps=[
-        ("preprocessor", prepare_features()),
-        ("classifier", model)
-    ])
+    pipeline = Pipeline(
+        steps=[("preprocessor", prepare_features()), ("classifier", model)]
+    )
 
     pipeline.fit(x_train, y_train)
 

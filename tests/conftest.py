@@ -6,8 +6,8 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from main import app
-from read_dataset import prepare_dataset, split_dataset
+from src.main import app
+from src.models.dataset import prepare_dataset, split_dataset
 
 
 @pytest.fixture
@@ -15,24 +15,20 @@ def churn_dataset():
     rng = np.random.default_rng(42)
     n = 100
 
-    return pd.DataFrame({
-        "monthly_fee": rng.uniform(20, 100, n),
-        "usage_hours": rng.uniform(1, 100, n),
-        "support_requests": rng.integers(0, 10, n),
-        "account_age_months": rng.integers(1, 60, n),
-        "failed_payments": rng.integers(0, 5, n),
-        "region": rng.choice(
-            ["Europe", "Asia", "America"], n
-        ),
-        "device_type": rng.choice(
-            ["mobile", "desktop", "tablet"], n
-        ),
-        "payment_method": rng.choice(
-            ["credit_card", "paypal", "bank_transfer"], n
-        ),
-        "autopay_enabled": rng.integers(0, 2, n),
-        "churn": np.tile([0, 1], n // 2),
-    })
+    return pd.DataFrame(
+        {
+            "monthly_fee": rng.uniform(20, 100, n),
+            "usage_hours": rng.uniform(1, 100, n),
+            "support_requests": rng.integers(0, 10, n),
+            "account_age_months": rng.integers(1, 60, n),
+            "failed_payments": rng.integers(0, 5, n),
+            "region": rng.choice(["Europe", "Asia", "America"], n),
+            "device_type": rng.choice(["mobile", "desktop", "tablet"], n),
+            "payment_method": rng.choice(["credit_card", "paypal", "bank_transfer"], n),
+            "autopay_enabled": rng.integers(0, 2, n),
+            "churn": np.tile([0, 1], n // 2),
+        }
+    )
 
 
 @pytest.fixture

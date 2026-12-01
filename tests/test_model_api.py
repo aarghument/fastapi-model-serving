@@ -58,6 +58,4 @@ class TestModelAPI:
         assert prediction["churn_class"] in (0, 1)
         assert set(prediction["probabilities"]) == {"0", "1"}
 
-        assert sum(
-            prediction["probabilities"].values()
-        ) == pytest.approx(1.0)
+        assert sum(prediction["probabilities"].values()) == pytest.approx(1.0)
