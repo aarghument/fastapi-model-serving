@@ -57,8 +57,8 @@ def dataset_split_info(
 
         x_train, y_train, x_test, y_test = split_dataset(x,y,test_size=test_size,random_state=random_state)
         stats = data_stats(x_train, x_test, y_train, y_test)
-        print(stats)
         return stats
+
     except FileNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

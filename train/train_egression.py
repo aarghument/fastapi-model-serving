@@ -1,3 +1,5 @@
+from time import perf_counter
+
 import pandas as pd
 from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
@@ -7,6 +9,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 
+from logger import logger
 
 NUMERICAL_FEATURES = [
     "monthly_fee",
@@ -60,10 +63,27 @@ def train_model(
         hyperparameters: dict,
 ):
     model = create_model(model_type, hyperparameters)
+
+    start = perf_counter()
+
+    logger.info(
+        "Model training started: type=%s, samples=%d, hyperparameters=%s",
+        model_type,
+        len(x_train),
+        hyperparameters,
+    )
+
     pipeline = Pipeline(steps=[
         ("preprocessor", prepare_features()),
         ("classifier", model)
     ])
 
     pipeline.fit(x_train, y_train)
+
+    logger.info(
+        "Model training completed: type=%s, duration=%.3fs",
+        model_type,
+        perf_counter() - start,
+    )
+
     return pipeline

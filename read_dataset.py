@@ -25,6 +25,7 @@ def count_churn(rows: list[DatasetRowChurn]) -> dict[int, int]:
 
     return distribution
 
+
 def df_from_rows(rows: list[DatasetRowChurn]):
     return pd.DataFrame([s.__dict__ for s in rows])
 

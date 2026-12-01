@@ -1,3 +1,6 @@
+import logging
+from pathlib import Path
+from time import perf_counter
 from typing import Annotated
 
 import pandas as pd
@@ -9,12 +12,14 @@ from starlette import status
 from starlette.responses import JSONResponse
 
 from exceptions import DataPreparationError, ModelPredictionError
+from logger import logger
 from schemas.error import ErrorResponse
 from schemas.feature_vector_churn import FeatureVectorChurn, PredictionResponseChurn
 from ready_model import load_model
 
 from routers.dataset import router
 from routers.model import model_router, model_state
+from schemas.healtcheck import HealthResponse
 
 
 @asynccontextmanager
@@ -38,6 +43,15 @@ app.include_router(model_router)
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
+    logger.log(
+        logging.ERROR if exc.status_code >= 500 else logging.WARNING,
+        "HTTP error: method=%s, path=%s, status=%d, detail=%s",
+        request.method,
+        request.url.path,
+        exc.status_code,
+        exc.detail,
+    )
+
     error = ErrorResponse(
         code="HTTP_ERROR",
         message=str(exc.detail),
@@ -74,17 +88,26 @@ async def validation_exception_handler(
             )
         ]
 
+    details = [
+        {
+            "field": ".".join(map(str, item["loc"])),
+            "message": item["msg"],
+            "type": item["type"],
+        }
+        for item in errors
+    ]
+
+    logger.warning(
+        "Validation error: method=%s, path=%s, details=%s",
+        request.method,
+        request.url.path,
+        details=details,
+    )
+
     error = ErrorResponse(
         code="VALIDATION_ERROR",
         message="Missing features in feature vector",
-        details=[
-            {
-                "field": ".".join(map(str, item["loc"])),
-                "message": item["msg"],
-                "type": item["type"],
-            }
-            for item in errors
-        ],
+        details=details,
     )
 
     return JSONResponse(
@@ -95,6 +118,13 @@ async def validation_exception_handler(
 
 @app.exception_handler(DataPreparationError)
 async def data_preparation_error(request: Request, exc: DataPreparationError):
+    logger.warning(
+        "Data preparation error: path=%s, error=%s, details=%s",
+        request.url.path,
+        str(exc),
+        exc.details,
+    )
+
     error = ErrorResponse(
         code="DATA_PREPARATION_ERROR",
         message="Failed to prepare input data",
@@ -124,6 +154,19 @@ async def model_prediction_error(request: Request, exc: ModelPredictionError):
 @app.get("/")
 async def root():
     return {"message": "ml churn service is running"}
+
+
+@app.get("/health", response_model=HealthResponse, tags=["Health"])
+def health(request: Request):
+    model_loaded = getattr(request.app.state, "model", None) is not None
+
+    data_path = Path("data/churn_dataset.csv")
+
+    return HealthResponse(
+        status="healthy" if model_loaded and data_path.exists() else "degraded",
+        model_loaded=model_loaded,
+        dataset_available=data_path.exists(),
+    )
 
 
 def prepare_features(model, row: FeatureVectorChurn | list[FeatureVectorChurn]):
@@ -204,6 +247,8 @@ def predict(
         )
     ]
 ):
+    start = perf_counter()
+
     model = request.app.state.model
 
     if model is None:
@@ -217,6 +262,11 @@ def predict(
     try:
         predictions = model.predict(df)
         probabilities = model.predict_proba(df)
+
+        logger.info(
+            "Prediction completed: batch_size=%d, duration=%.3fs",
+            perf_counter() - start,
+        )
 
         results = [
             PredictionResponseChurn(

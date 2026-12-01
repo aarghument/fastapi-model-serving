@@ -16,6 +16,7 @@ from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
 from sklearn.pipeline import Pipeline
 from starlette import status
 
+from logger import logger
 from schemas.feature_vector_churn import TrainingConfigChurn, FeatureVectorChurn
 from read_dataset import prepare_dataset, split_dataset
 from train.train_egression import train_model
@@ -58,6 +59,8 @@ def save_model(pipeline: Pipeline, metrics: dict) -> None:
 
     with path.open("wb") as f:
         pickle.dump(pipeline, f, protocol=pickle.HIGHEST_PROTOCOL)
+
+    logger.info("Model checkpoint saved: %s", path)
 
     model_state.update(pipeline.metadata)
 
@@ -119,6 +122,13 @@ def train_churn_model(
 ):
     try:
         df = pd.read_csv("data/churn_dataset.csv")
+
+        logger.info(
+            "Dataset loaded: rows=%d, columns=%d",
+            df.shape[0],
+            df.shape[1],
+        )
+
         X, y = prepare_dataset(df)
         X_train, X_test, y_train, y_test = split_dataset(X, y, test_size=0.2, random_state=42)
 
@@ -129,6 +139,12 @@ def train_churn_model(
             "accuracy": f"{accuracy_score(y_test, y_pred):.2f}",
             "f1": f"{f1_score(y_test, y_pred):.2f}"
         }
+
+        logger.info(
+            "Model evaluated: type=%s, metrics=%s",
+            config.model_type,
+            metrics,
+        )
 
         save_model(res, metrics=metrics)
 

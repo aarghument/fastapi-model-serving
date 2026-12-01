@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pydantic
+pandas
+scikit-learn
+pytest
+pytest-cov
+httpx
