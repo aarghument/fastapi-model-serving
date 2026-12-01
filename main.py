@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
         model_state.update(model.metadata)
 
     except Exception:
-        raise HTTPException(status_code=500, detail=traceback.format_exc())
+        app.state.model = None
 
     yield
 

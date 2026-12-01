@@ -1,4 +1,5 @@
 import glob
+import json
 import os
 import pickle
 import uuid
@@ -7,11 +8,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import HTTPException, Body
+from fastapi import HTTPException, Body, Query
 import pandas as pd
 from fastapi import APIRouter
 from pandas.errors import EmptyDataError
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
 from sklearn.pipeline import Pipeline
 from starlette import status
 
@@ -70,6 +71,33 @@ def load_model():
     return model
 
 
+def save_history(model_type, hyperparameters, metrics):
+    checkpoint_dir = Path(__file__).resolve().parent.parent / "checkpoints"
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+
+    path = checkpoint_dir / "training_history.json"
+
+    training_history = {
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "model_type": model_type,
+        "hyperparameters": hyperparameters,
+        "metrics": metrics,
+    }
+
+    history = []
+
+    if path.exists():
+        content = path.read_text(encoding="utf-8").strip()
+
+        if content:
+            history = json.loads(content)
+
+    history.append(training_history)
+
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(history, f, indent=4)
+
+
 @model_router.post("/model/train")
 def train_churn_model(
         config: Annotated[
@@ -104,6 +132,10 @@ def train_churn_model(
 
         save_model(res, metrics=metrics)
 
+        metrics.update({"roc_auc": f"{roc_auc_score(y_test, y_pred):.2f}"})
+
+        save_history(config.model_type, config.hyperparameters, metrics=metrics)
+
         return metrics
 
     except FileNotFoundError:
@@ -135,3 +167,34 @@ def model_schema():
             for name, properties in schema["properties"].items()
         ]
     }
+
+@model_router.post("/model/metrics")
+def model_metrics(
+        n: int = Query(default=5, ge=1, le=20),
+        model_type: str | None = Query(default=None)
+):
+    checkpoint_dir = Path(__file__).resolve().parent.parent / "checkpoints"
+    path = checkpoint_dir / "training_history.json"
+    if not path.exists():
+        return []
+
+    content = path.read_text(encoding="utf-8").strip()
+    if not content:
+        return []
+
+    training_history = json.loads(content)
+
+    if model_type is not None:
+        training_history = [
+            record
+            for record in training_history
+            if record["model_type"] == model_type
+        ]
+
+    sorted_history = sorted(
+        training_history,
+        key=lambda record: record["timestamp"],
+        reverse=True,
+    )
+
+    return sorted_history[:n]
