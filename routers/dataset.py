@@ -2,7 +2,7 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 from starlette import status
 
-from models.feature_vector_churn import DatasetRowChurn
+from schemas.feature_vector_churn import DatasetRowChurn
 from read_dataset import read_csv, count_churn, prepare_dataset, split_dataset, data_stats
 
 router = APIRouter()
@@ -59,19 +59,3 @@ def dataset_split_info(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Dataset not found",
         )
-
-
-# def dataset_info():
-#     try:
-#         rows, columns, column_names, churn_distribution = read_csv_pd("data/churn_dataset.csv")
-#         return {
-#             "rows": rows,
-#             "columns": columns,
-#             "column_names": column_names,
-#             "churn_distribution": churn_distribution,
-#         }
-#     except FileNotFoundError:
-#         raise HTTPException(
-#             status_code=404,
-#             detail="Dataset not found",
-#         )

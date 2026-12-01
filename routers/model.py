@@ -15,7 +15,7 @@ from sklearn.metrics import accuracy_score, f1_score
 from sklearn.pipeline import Pipeline
 from starlette import status
 
-from models.feature_vector_churn import TrainingConfigChurn, FeatureVectorChurn
+from schemas.feature_vector_churn import TrainingConfigChurn, FeatureVectorChurn
 from read_dataset import prepare_dataset, split_dataset
 from train.train_egression import train_model
 
@@ -113,7 +113,7 @@ def train_churn_model(
         )
     except EmptyDataError:
         return HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Dataset is empty",
         )
 

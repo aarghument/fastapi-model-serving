@@ -5,7 +5,12 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request, Body
 from contextlib import asynccontextmanager
 
-from models.feature_vector_churn import FeatureVectorChurn, PredictionResponseChurn
+from starlette import status
+from starlette.responses import JSONResponse
+
+from exceptions import DataPreparationError, ModelPredictionError
+from schemas.error import ErrorResponse
+from schemas.feature_vector_churn import FeatureVectorChurn, PredictionResponseChurn
 from ready_model import load_model
 
 from routers.dataset import router
@@ -30,6 +35,50 @@ app = FastAPI(lifespan=lifespan)
 app.include_router(router)
 app.include_router(model_router)
 
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    error = ErrorResponse(
+        code="HTTP_ERROR",
+        message=str(exc.detail),
+        details=None,
+    )
+
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=error.model_dump(mode="json"),
+        headers=exc.headers,
+    )
+
+
+@app.exception_handler(DataPreparationError)
+async def data_preparation_error(request: Request, exc: DataPreparationError):
+    error = ErrorResponse(
+        code="DATA_PREPARATION_ERROR",
+        message="Failed to prepare input data",
+        details=str(exc),
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content=error.model_dump(mode="json")
+    )
+
+
+@app.exception_handler(ModelPredictionError)
+async def model_prediction_error(request: Request, exc: ModelPredictionError):
+    error = ErrorResponse(
+        code="MODEL_PREDICTION_ERROR",
+        message="Failed to predict input data",
+        details=str(exc),
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content=error.model_dump(mode="json")
+    )
+
+
 @app.get("/")
 async def root():
     return {"message": "ml churn service is running"}
@@ -42,7 +91,21 @@ def prepare_features(model, row: FeatureVectorChurn | list[FeatureVectorChurn]):
         data = row
 
     df = pd.DataFrame([row.model_dump() for row in data])
-    return df[list(model.feature_names_in_)]
+
+    expected_features = list(model.feature_names_in_)
+    actual_features = list(df.columns)
+
+    missing = set(expected_features) - set(actual_features)
+    extra = set(actual_features) - set(expected_features)
+
+    if missing or extra:
+        raise DataPreparationError(
+            f"Feature mismatch: "
+            f"missing={sorted(missing)}, "
+            f"extra={sorted(extra)}"
+        )
+
+    return df[expected_features]
 
 @app.post(
     "/predict",
@@ -99,23 +162,30 @@ def predict(
 
     if model is None:
         raise HTTPException(
-            status_code=503,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Model is not trained yet",
         )
 
     df = prepare_features(model, row)
-    predictions = model.predict(df)
-    probabilities = model.predict_proba(df)
 
-    results = [
-        PredictionResponseChurn(
-            churn_class=int(prediction),
-            probabilities={
-                "0": round(float(probability[0]), 2),
-                "1": round(float(probability[1]), 2),
-            },
-        )
-        for prediction, probability in zip(predictions, probabilities)
-    ]
+    try:
+        predictions = model.predict(df)
+        probabilities = model.predict_proba(df)
 
-    return results[0] if isinstance(row, FeatureVectorChurn) else results
+        results = [
+            PredictionResponseChurn(
+                churn_class=int(prediction),
+                probabilities={
+                    "0": round(float(probability[0]), 2),
+                    "1": round(float(probability[1]), 2),
+                },
+            )
+            for prediction, probability in zip(predictions, probabilities)
+        ]
+
+        return results[0] if isinstance(row, FeatureVectorChurn) else results
+
+    except Exception as e:
+        raise ModelPredictionError(
+            "Prediction failed",
+        ) from e

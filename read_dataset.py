@@ -2,7 +2,7 @@ from itertools import islice
 
 from sklearn.model_selection import train_test_split
 
-from models.feature_vector_churn import DatasetRowChurn
+from schemas.feature_vector_churn import DatasetRowChurn
 import csv
 import pandas as pd
 
