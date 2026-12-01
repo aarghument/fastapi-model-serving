@@ -75,6 +75,3 @@ def dataset_split_info(
 #             status_code=404,
 #             detail="Dataset not found",
 #         )
-
-for route in router.routes:
-    print(route.path)
