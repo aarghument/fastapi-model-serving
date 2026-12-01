@@ -7,7 +7,6 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 
-from read_dataset import prepare_dataset, split_dataset
 
 NUMERICAL_FEATURES = [
     "monthly_fee",

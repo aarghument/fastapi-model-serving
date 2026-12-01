@@ -15,7 +15,7 @@ from sklearn.metrics import accuracy_score, f1_score
 from sklearn.pipeline import Pipeline
 from starlette import status
 
-from models.feature_vector_churn import TrainingConfigChurn
+from models.feature_vector_churn import TrainingConfigChurn, FeatureVectorChurn
 from read_dataset import prepare_dataset, split_dataset
 from train.train_egression import train_model
 
@@ -120,3 +120,18 @@ def train_churn_model(
 @model_router.get("/model/status")
 def model_status():
     return model_state
+
+
+@model_router.get("/model/schema")
+def model_schema():
+    schema = FeatureVectorChurn.model_json_schema()
+    return  {
+        "features": [
+            {
+                "name": name,
+                "type": properties.get("type"),
+                "required": name in schema.get("required", []),
+            }
+            for name, properties in schema["properties"].items()
+        ]
+    }

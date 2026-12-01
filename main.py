@@ -35,6 +35,15 @@ async def root():
     return {"message": "ml churn service is running"}
 
 
+def prepare_features(model, row: FeatureVectorChurn | list[FeatureVectorChurn]):
+    if isinstance(row, FeatureVectorChurn):
+        data = [row]
+    else:
+        data = row
+
+    df = pd.DataFrame([row.model_dump() for row in data])
+    return df[list(model.feature_names_in_)]
+
 @app.post(
     "/predict",
     response_model=PredictionResponseChurn | list[PredictionResponseChurn],
@@ -94,12 +103,7 @@ def predict(
             detail="Model is not trained yet",
         )
 
-    if isinstance(row, FeatureVectorChurn):
-        data = [row]
-    else:
-        data = row
-
-    df = pd.DataFrame([row.model_dump() for row in data])
+    df = prepare_features(model, row)
     predictions = model.predict(df)
     probabilities = model.predict_proba(df)
 
