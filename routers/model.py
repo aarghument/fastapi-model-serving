@@ -19,7 +19,14 @@ from train.train_egression import train_regression
 
 model_router = APIRouter()
 
-model_state = {}
+
+model_state = {
+    "trained": False,
+    "model_id": None,
+    "trained_at": None,
+    "metrics": None,
+}
+
 
 def generate_model_uid():
     return str(uuid.uuid4())
