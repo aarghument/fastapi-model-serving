@@ -1,5 +1,7 @@
 import pandas as pd
+from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
@@ -23,6 +25,19 @@ CATEGORICAL_FEATURES = [
 ]
 
 
+AVAILABLE_MODELS = {
+    "logreg": LogisticRegression,
+    "random_forest": RandomForestClassifier,
+}
+
+
+def create_model(model_type: str, hyperparameters: dict) -> BaseEstimator:
+    if model_type not in AVAILABLE_MODELS:
+        raise ValueError(f"Invalid model type: {model_type}")
+
+    return AVAILABLE_MODELS[model_type](**hyperparameters)
+
+
 def prepare_features():
     numerical_pipeline = Pipeline(steps=[
         ("imputer", SimpleImputer(strategy="median")),
@@ -39,23 +54,17 @@ def prepare_features():
     ])
 
 
-def train_regression(
+def train_model(
         x_train: pd.DataFrame,
-        y_train: pd.Series
+        y_train: pd.Series,
+        model_type: str,
+        hyperparameters: dict,
 ):
+    model = create_model(model_type, hyperparameters)
     pipeline = Pipeline(steps=[
         ("preprocessor", prepare_features()),
-        ("classifier", LogisticRegression(
-            max_iter=5000, solver="liblinear", random_state=42
-        ))
+        ("classifier", model)
     ])
 
     pipeline.fit(x_train, y_train)
     return pipeline
-
-if __name__ == "__main__":
-    df = pd.read_csv("../data/churn_dataset.csv")
-    X, y = prepare_dataset(df)
-    X_train, X_test, y_train, y_test = split_dataset(X, y, test_size=0.2, random_state=42)
-    res = train_regression(X_train, y_train)
-    y_pred = res.predict(X_test)

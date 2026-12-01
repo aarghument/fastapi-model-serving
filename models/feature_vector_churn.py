@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from typing import Literal, Any
+
+from pydantic import BaseModel, Field
 
 
 class FeatureVectorChurn(BaseModel):
@@ -20,3 +22,8 @@ class DatasetRowChurn(FeatureVectorChurn):
 class PredictionResponseChurn(BaseModel):
     churn_class: int
     probabilities: dict[str, float]
+
+
+class TrainingConfigChurn(BaseModel):
+    model_type: Literal["logreg", "random_forest"] = "logreg"
+    hyperparameters: dict[str, Any] = Field(default_factory=dict)
