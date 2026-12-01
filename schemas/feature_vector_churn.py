@@ -21,6 +21,11 @@ class FeatureVectorChurn(BaseModel):
 
 
 class DatasetRowChurn(FeatureVectorChurn):
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=False,
+    )
+
     churn: int
 
 

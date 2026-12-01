@@ -1,5 +1,6 @@
 from itertools import islice
 
+from pandas.errors import EmptyDataError
 from sklearn.model_selection import train_test_split
 
 from schemas.feature_vector_churn import DatasetRowChurn
@@ -38,6 +39,9 @@ def read_csv_pd(filename: str):
 
 
 def prepare_dataset(dataset: pd.DataFrame):
+    if dataset.empty:
+        raise EmptyDataError("Dataset is empty")
+
     X = dataset.drop('churn', axis=1)
     y = dataset['churn'].astype('int')
 

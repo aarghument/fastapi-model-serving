@@ -1,10 +1,10 @@
-import traceback
 from typing import Annotated
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request, Body
 from contextlib import asynccontextmanager
 
+from fastapi.exceptions import RequestValidationError
 from starlette import status
 from starlette.responses import JSONResponse
 
@@ -51,6 +51,48 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     )
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError,
+):
+    errors = exc.errors()
+
+    if isinstance(exc.body, dict):
+        errors = [
+            item for item in errors
+            if item["loc"][:2] != (
+                "body", "list[FeatureVectorChurn]"
+            )
+        ]
+
+    elif isinstance(exc.body, list):
+        errors = [
+            item for item in errors
+            if item["loc"][:2] != (
+                "body", "FeatureVectorChurn"
+            )
+        ]
+
+    error = ErrorResponse(
+        code="VALIDATION_ERROR",
+        message="Missing features in feature vector",
+        details=[
+            {
+                "field": ".".join(map(str, item["loc"])),
+                "message": item["msg"],
+                "type": item["type"],
+            }
+            for item in errors
+        ],
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content=error.model_dump(mode="json"),
+    )
+
+
 @app.exception_handler(DataPreparationError)
 async def data_preparation_error(request: Request, exc: DataPreparationError):
     error = ErrorResponse(
@@ -60,7 +102,7 @@ async def data_preparation_error(request: Request, exc: DataPreparationError):
     )
 
     return JSONResponse(
-        status_code=status.HTTP_400_BAD_REQUEST,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content=error.model_dump(mode="json")
     )
 
@@ -100,9 +142,13 @@ def prepare_features(model, row: FeatureVectorChurn | list[FeatureVectorChurn]):
 
     if missing or extra:
         raise DataPreparationError(
-            f"Feature mismatch: "
-            f"missing={sorted(missing)}, "
-            f"extra={sorted(extra)}"
+            message="Feature mismatch",
+            details={
+                "expected_count": len(expected_features),
+                "actual_count": len(actual_features),
+                "missing": sorted(missing),
+                "extra": sorted(extra),
+            },
         )
 
     return df[expected_features]

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 from starlette import status
@@ -23,7 +25,10 @@ def dataset_preview(n: int = Query(default=10, ge=1, le=20)):
 @router.get("/dataset/info", response_model=dict)
 def dataset_info():
     try:
-        rows = read_csv("data/churn_dataset.csv")
+        data_dir = Path(__file__).resolve().parent.parent / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        data_path = data_dir / "churn_dataset.csv"
+        rows = read_csv(data_path.as_posix())
         columns = list(DatasetRowChurn.model_fields)
 
         return {
@@ -48,7 +53,7 @@ def dataset_split_info(
     try:
         df = pd.read_csv("data/churn_dataset.csv")
 
-        x, y, _, _ = prepare_dataset(df)
+        x, y = prepare_dataset(df)
 
         x_train, y_train, x_test, y_test = split_dataset(x,y,test_size=test_size,random_state=random_state)
         stats = data_stats(x_train, x_test, y_train, y_test)
@@ -59,3 +64,5 @@ def dataset_split_info(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Dataset not found",
         )
+
+
