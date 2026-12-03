@@ -104,7 +104,7 @@ def model_schema():
     }
 
 
-@model_router.post("/model/metrics")
+@model_router.get("/model/metrics")
 def model_metrics(
     n: int = Query(default=5, ge=1, le=20), model_type: str | None = Query(default=None)
 ):
