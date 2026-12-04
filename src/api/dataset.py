@@ -13,10 +13,10 @@ from src.models.dataset import (
     data_stats,
 )
 
-dataset_router = APIRouter()
+dataset_router = APIRouter(prefix="/dataset", tags=["dataset"])
 
 
-@dataset_router.get("/dataset/preview", response_model=list[DatasetRowChurn])
+@dataset_router.get("/preview", response_model=list[DatasetRowChurn])
 def dataset_preview(n: int = Query(default=10, ge=1, le=20)):
     try:
         rows = read_csv("data/churn_dataset.csv", n)
@@ -29,7 +29,7 @@ def dataset_preview(n: int = Query(default=10, ge=1, le=20)):
         )
 
 
-@dataset_router.get("/dataset/info", response_model=dict)
+@dataset_router.get("/info", response_model=dict)
 def dataset_info():
     try:
         data_dir = Path(__file__).resolve().parent.parent.parent / "data"
@@ -53,7 +53,7 @@ def dataset_info():
         )
 
 
-@dataset_router.get("/dataset/split-info", response_model=dict)
+@dataset_router.get("/split-info", response_model=dict)
 def dataset_split_info(
     test_size: float = Query(default=0.2, gt=0, lt=1),
     random_state: int = Query(default=42),

@@ -63,7 +63,7 @@ async def validation_exception_handler(
         "Validation error: method=%s, path=%s, details=%s",
         request.method,
         request.url.path,
-        details=details,
+        details,
     )
 
     error = ErrorResponse(

@@ -16,3 +16,8 @@ app.include_router(dataset_router)
 app.include_router(model_router)
 app.include_router(prediction_router)
 app.include_router(health_router)
+
+
+@app.get("/", tags=["Root"])
+def root():
+    return {"message": "ml churn service is running"}

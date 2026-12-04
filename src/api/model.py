@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Body, Query, status
 import pandas as pd
 from pandas.errors import EmptyDataError
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
+from fastapi import Request
 
 from src.core.logger import logger
 from src.core.utils import save_model, save_history, model_state
@@ -14,11 +15,12 @@ from src.schemas.feature_vector_churn import TrainingConfigChurn, FeatureVectorC
 from src.models.dataset import prepare_dataset, split_dataset
 from src.models.train import train_model
 
-model_router = APIRouter()
+model_router = APIRouter(prefix="/model", tags=["model"])
 
 
-@model_router.post("/model/train")
+@model_router.post("/train")
 def train_churn_model(
+    request: Request,
     config: Annotated[
         TrainingConfigChurn,
         Body(
@@ -66,6 +68,8 @@ def train_churn_model(
 
         save_model(res, metrics=metrics)
 
+        request.app.state.model = res
+
         metrics.update({"roc_auc": f"{roc_auc_score(y_test, y_pred):.2f}"})
 
         save_history(config.model_type, config.hyperparameters, metrics=metrics)
@@ -73,23 +77,23 @@ def train_churn_model(
         return metrics
 
     except FileNotFoundError:
-        return HTTPException(
+        raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Dataset not found",
         )
     except EmptyDataError:
-        return HTTPException(
+        raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Dataset is empty",
         )
 
 
-@model_router.get("/model/status")
+@model_router.get("/status")
 def model_status():
     return model_state
 
 
-@model_router.get("/model/schema")
+@model_router.get("/schema")
 def model_schema():
     schema = FeatureVectorChurn.model_json_schema()
     return {
@@ -104,9 +108,10 @@ def model_schema():
     }
 
 
-@model_router.get("/model/metrics")
+@model_router.get("/metrics")
 def model_metrics(
-    n: int = Query(default=5, ge=1, le=20), model_type: str | None = Query(default=None)
+    n: int = Query(default=5, ge=1, le=20),
+    model_type: str | None = Query(default=None)
 ):
     checkpoint_dir = Path(__file__).resolve().parents[2] / "checkpoints"
     path = checkpoint_dir / "training_history.json"
