@@ -74,7 +74,7 @@ def predict(
         probabilities = model.predict_proba(df)
 
         logger.info(
-            "Prediction completed: batch_size=%d, duration=%.3fs",
+            "Prediction completed: duration=%.3fs",
             perf_counter() - start,
         )
 
