@@ -1,6 +1,7 @@
 from time import perf_counter
 
 import pandas as pd
+from fastapi import HTTPException, status
 from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
@@ -83,7 +84,14 @@ def train_model(
         steps=[("preprocessor", prepare_features()), ("classifier", model)]
     )
 
-    pipeline.fit(x_train, y_train)
+    try:
+        pipeline.fit(x_train, y_train)
+
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
 
     logger.info(
         "Model training completed: type=%s, duration=%.3fs",
