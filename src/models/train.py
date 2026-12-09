@@ -8,7 +8,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from src.core.logger import logger
 
@@ -50,7 +50,10 @@ def prepare_features():
     )
     categorical_pipeline = Pipeline(
         steps=[
-            ("imputer", SimpleImputer(strategy="constant", fill_value="missing")),
+            (
+                "imputer",
+                SimpleImputer(strategy="constant", fill_value="missing"),
+            ),
             ("encoder", OneHotEncoder(handle_unknown="ignore")),
         ]
     )
@@ -69,8 +72,6 @@ def train_model(
     model_type: str,
     hyperparameters: dict,
 ):
-    model = create_model(model_type, hyperparameters)
-
     start = perf_counter()
 
     logger.info(
@@ -79,15 +80,15 @@ def train_model(
         len(x_train),
         hyperparameters,
     )
-
-    pipeline = Pipeline(
-        steps=[("preprocessor", prepare_features()), ("classifier", model)]
-    )
-
     try:
+        model = create_model(model_type, hyperparameters)
+        pipeline = Pipeline(
+            steps=[("preprocessor", prepare_features()), ("classifier", model)]
+        )
         pipeline.fit(x_train, y_train)
 
     except (TypeError, ValueError) as exc:
+        logger.error("Model training crashed")
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
